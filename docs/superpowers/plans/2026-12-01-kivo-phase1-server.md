@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 >
-> **For this project:** Nikhil writes the core code himself (parser, event loop, store, expiry). Claude writes scaffolding (Task 0), explains each concept before a task, and reviews after. Do not paste in finished implementations.
+> **For this project:** Claude writes the code in small pieces and explains each piece point by point (see CLAUDE.md). Nikhil must be able to explain every part; end each task with interview-style questions.
 
 **Goal:** A single-threaded Java server that speaks RESP2, answers `redis-cli`, and supports `PING ECHO GET SET DEL EXISTS INCR` plus expiry (`EX PX NX`, `EXPIRE PEXPIRE TTL PTTL PERSIST`), on a plain `HashMap`.
 
