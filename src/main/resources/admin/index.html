@@ -4,115 +4,360 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kivo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2315181D'/%3E%3Cpath d='M12 6.5v5.5l-3.5 2.5' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
+  /* Kivo. A flight-recorder for your keys: quiet chrome, one playhead. Blue is live, amber is the past.
+     Only the write chart, the time readout and the playhead carry state color. */
   :root {
-    --bg: #f7f7f5; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6b66; --line: #e3e3de;
-    --accent: #2f5bd3; --accent-soft: #e8eefc; --past: #b3541e; --past-soft: #fbeee6;
-    --ok: #2e7d4f; --bad: #b3261e;
-    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    color-scheme: light;
+    --bg: #F5F6F8;
+    --surface: #FFFFFF;
+    --subtle: #EFF1F4;
+    --border: #E2E5EA;
+    --text: #15181D;
+    --muted: #5C636E;
+    --faint: #7E8591;
+    --bar: #C9CED6;
+    --accent: #2754C5;
+    --accent-soft: #E9EEFB;
+    --on-accent: #FFFFFF;
+    --past: #B54708;
+    --past-soft: #FDF4E7;
+    --past-line: #F3D29E;
+    --on-past: #FFFFFF;
+    --danger: #C4321F;
+    --ok: #1C7C54;
+    --shadow: 0 1px 2px rgba(21, 24, 29, .05);
+    --ease: cubic-bezier(.2, 0, 0, 1);
+    --topbar-h: 56px;
+    --sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #151514; --panel: #1e1e1c; --ink: #ecece8; --muted: #9a9a93; --line: #2e2e2b;
-      --accent: #7c9cf0; --accent-soft: #23283a; --past: #e39a6a; --past-soft: #3a2a20;
-    }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0F1115;
+    --surface: #161920;
+    --subtle: #1D2129;
+    --border: #272C35;
+    --text: #ECEEF1;
+    --muted: #9AA1AC;
+    --faint: #6E7581;
+    --bar: #3A404B;
+    --accent: #7B9EF2;
+    --accent-soft: rgba(123, 158, 242, .14);
+    --on-accent: #0F1115;
+    --past: #F0A23B;
+    --past-soft: rgba(240, 162, 59, .1);
+    --past-line: rgba(240, 162, 59, .32);
+    --on-past: #1A1206;
+    --danger: #F0796B;
+    --ok: #5CC08F;
+    --shadow: none;
   }
+
   * { box-sizing: border-box; }
-  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg);
-         height: 100vh; display: grid; grid-template-rows: auto 1fr auto; }
-  header { display: flex; align-items: center; gap: 24px; padding: 10px 18px; background: var(--panel); border-bottom: 1px solid var(--line); }
-  header h1 { font-size: 16px; margin: 0; letter-spacing: .02em; }
-  .stat { color: var(--muted); font-variant-numeric: tabular-nums; }
-  .stat b { color: var(--ink); font-weight: 600; }
-  .mode { margin-left: auto; padding: 2px 10px; border-radius: 99px; font-size: 12px; font-weight: 600; }
-  .mode.live { background: var(--accent-soft); color: var(--accent); }
-  .mode.past { background: var(--past-soft); color: var(--past); }
-  main { display: grid; grid-template-columns: 300px 1fr; min-height: 0; }
-  aside { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
-  aside input { margin: 10px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); font: inherit; }
-  #keyCount { padding: 0 12px 6px; color: var(--muted); font-size: 12px; }
-  #keys { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1; }
-  #keys li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 12px; cursor: pointer; font-family: var(--mono); font-size: 13px; }
-  #keys li:hover { background: var(--bg); }
-  #keys li.sel { background: var(--accent-soft); }
-  .type { font-family: system-ui, sans-serif; font-size: 11px; color: var(--muted); }
-  section#detail { overflow: auto; padding: 18px 24px; }
-  .empty { color: var(--muted); margin-top: 40px; text-align: center; }
-  .keyhead { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
-  .keyhead h2 { margin: 0; font-family: var(--mono); font-size: 18px; word-break: break-all; }
-  pre.value { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; font-family: var(--mono);
-              font-size: 13px; white-space: pre-wrap; word-break: break-all; max-height: 40vh; overflow: auto; }
-  table { border-collapse: collapse; width: 100%; font-size: 13px; }
-  td, th { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { color: var(--muted); font-weight: 500; }
-  td.mono { font-family: var(--mono); word-break: break-all; }
-  h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 24px 0 8px; }
-  button { font: inherit; padding: 5px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
-  button:hover { border-color: var(--accent); }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  button.danger { border-color: var(--bad); color: var(--bad); }
-  button:disabled { opacity: .45; cursor: default; }
-  footer { background: var(--panel); border-top: 1px solid var(--line); padding: 10px 18px 14px; }
-  .tl { display: flex; align-items: center; gap: 14px; }
-  .tl input[type=range] { flex: 1; accent-color: var(--accent); }
-  .tl .when { font-variant-numeric: tabular-nums; min-width: 230px; font-family: var(--mono); font-size: 13px; }
-  .tlbtns { display: flex; gap: 8px; margin-top: 8px; }
-  .chg-added { color: var(--ok); } .chg-removed { color: var(--bad); } .chg-changed { color: var(--past); }
-  dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); max-width: 560px; width: 90vw; }
-  dialog::backdrop { background: rgba(0,0,0,.35); }
-  .row { display: flex; gap: 8px; margin-top: 10px; }
-  .row input { flex: 1; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); font: 13px var(--mono); }
-  .msg { color: var(--bad); font-size: 13px; min-height: 1em; }
+  body { margin: 0; font: 400 14px/1.5 var(--sans); color: var(--text); background: var(--bg); -webkit-font-smoothing: antialiased; }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .num { font-variant-numeric: tabular-nums; }
+  .mono { font-family: var(--mono); }
+  [hidden] { display: none !important; }
+
+  /* The signature: a playhead, a line with a dot, marks where you are in time. Nowhere else. */
+  .playhead { position: relative; display: inline-block; width: 8px; height: 16px; flex: none; color: var(--accent); }
+  .playhead::before { content: ""; position: absolute; left: 3px; top: 0; bottom: 4px; width: 2px; background: currentColor; border-radius: 1px; }
+  .playhead::after { content: ""; position: absolute; left: 0; bottom: 0; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  body.past .playhead, .playhead.past { color: var(--past); }
+
+  /* ---------- top bar ---------- */
+  .topbar { position: sticky; top: 0; z-index: 20; height: var(--topbar-h); background: var(--surface); box-shadow: 0 1px 0 var(--border); }
+  .topbar-inner { max-width: 1440px; height: 100%; margin: 0 auto; padding: 0 24px; display: flex; align-items: center; gap: 16px; }
+  .logo { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 16px; }
+  .logo-mark { width: 24px; height: 24px; border-radius: 6px; background: var(--text); color: var(--surface); display: grid; place-items: center; }
+  .crumb { color: var(--muted); font: 400 13px var(--mono); padding-left: 16px; border-left: 1px solid var(--border); }
+  .spacer { flex: 1; }
+  .status { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .status .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+  .status.down .dot { background: var(--danger); }
+
+  /* The one loud bar: shown while you are looking at the past. */
+  .pastbar { position: sticky; top: var(--topbar-h); z-index: 19; background: var(--past-soft); box-shadow: 0 1px 0 var(--past-line); color: var(--past); }
+  .pastbar-inner { max-width: 1440px; margin: 0 auto; padding: 8px 24px; display: flex; align-items: center; gap: 12px; font-size: 13px; }
+  .pastbar strong { font-weight: 500; font-family: var(--mono); }
+  .pastbar .spacer { flex: 1; }
+
+  /* ---------- buttons ---------- */
+  .btn { font-family: var(--sans); display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); font-size: 13px; font-weight: 500; cursor: pointer; box-shadow: var(--shadow); white-space: nowrap; transition: background-color 120ms var(--ease), border-color 120ms var(--ease), transform 80ms var(--ease); }
+  .btn:hover { background: var(--subtle); }
+  .btn:active { transform: scale(.98); }
+  .btn:disabled { opacity: .45; cursor: default; background: var(--surface); transform: none; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .btn.primary:hover { background: color-mix(in srgb, var(--accent) 88%, var(--text)); }
+  .btn.danger { color: var(--danger); }
+  .btn.danger-solid { background: var(--danger); border-color: var(--danger); color: #fff; }
+  .btn.sm { height: 28px; padding: 0 8px; font-size: 13px; }
+  .btn.icon { width: 32px; padding: 0; }
+  .btn.past-action { border-color: var(--past-line); background: transparent; color: var(--past); box-shadow: none; }
+  .btn.past-action:hover { background: var(--past-soft); }
+  .btn.past-solid { background: var(--past); border-color: var(--past); color: var(--on-past); box-shadow: none; }
+
+  /* ---------- page ---------- */
+  .page { max-width: 1440px; margin: 0 auto; padding: 24px; display: grid; gap: 16px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); min-width: 0; }
+  .card-head { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  .card-head h2 { margin: 0; font-size: 14px; font-weight: 500; }
+  .card-head .sub { color: var(--muted); font-size: 13px; }
+
+  /* Metric tiles: a label, a number, and what it is measured against. */
+  .metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
+  .metric { padding: 16px; }
+  .metric-label { color: var(--muted); font-size: 13px; }
+  .metric-value { margin-top: 4px; font-size: 24px; font-weight: 500; line-height: 1.25; }
+  .metric-value small { font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 4px; }
+  .metric-foot { margin-top: 4px; font-size: 12px; color: var(--faint); min-height: 18px; }
+
+  /* Time travel panel. */
+  .tt-body { padding: 16px; }
+  .tt-top { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+  .readout-label { font-size: 13px; color: var(--muted); }
+  .readout { display: flex; align-items: center; gap: 8px; margin-top: 4px; font: 500 24px/1.25 var(--mono); }
+  .readout .ms { color: var(--faint); font-weight: 400; }
+  .readout-sub { margin-top: 4px; font-size: 13px; color: var(--muted); }
+  body.past .readout-sub { color: var(--past); }
+  .tt-actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+  .chart { position: relative; height: 120px; margin-top: 16px; }
+  .chart canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .chart input[type=range] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+  .chart:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
+  .tt-help { margin-top: 8px; font-size: 12px; color: var(--faint); }
+
+  /* Keys + inspector. */
+  .split { display: grid; grid-template-columns: minmax(320px, 400px) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .search { padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  .input { width: 100%; height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); transition: border-color 120ms var(--ease); }
+  .input::placeholder { color: var(--faint); }
+  .input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .input.mono { font-size: 13px; }
+  .keytable { max-height: 560px; overflow: auto; }
+  table { border-collapse: collapse; width: 100%; }
+  th { position: sticky; top: 0; z-index: 1; background: var(--subtle); text-align: left; font-size: 12px; font-weight: 500; color: var(--muted); padding: 8px 16px; border-bottom: 1px solid var(--border); }
+  td { height: 40px; padding: 8px 16px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tbody tr:last-child td { border-bottom: 0; }
+  .keytable tbody tr { cursor: pointer; }
+  .keytable tbody tr:hover td { background: var(--subtle); }
+  .keytable tbody tr[aria-selected="true"] td { background: var(--accent-soft); }
+  .keytable tbody tr[aria-selected="true"] td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
+  .keytable tbody tr:focus-visible { outline-offset: -2px; }
+  .keyname { font-family: var(--mono); font-size: 13px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ttl { color: var(--muted); font: 400 12px var(--mono); text-align: right; white-space: nowrap; }
+  .table-foot { padding: 12px 16px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--border); }
+  .empty { height: auto; padding: 32px 16px; color: var(--muted); text-align: center; font-size: 13px; }
+
+  /* Types are labels, not states: muted mono text with a small dot, kept clear of blue and amber. */
+  .badge { display: inline-flex; align-items: center; gap: 8px; font: 400 12px var(--mono); color: var(--muted); }
+  .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
+  .b-string { --c: #6B7F94; } .b-hash { --c: #8A6FB8; } .b-list { --c: #3E8C82; } .b-set { --c: #B05C86; } .b-zset { --c: #7F8457; }
+  :root[data-theme="dark"] .b-string { --c: #93A6BA; } :root[data-theme="dark"] .b-hash { --c: #B39DDB; }
+  :root[data-theme="dark"] .b-list { --c: #74BDB2; } :root[data-theme="dark"] .b-set { --c: #D892B5; } :root[data-theme="dark"] .b-zset { --c: #B5B98A; }
+
+  .inspector-body { padding: 20px; }
+  .ins-head { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .ins-head h3 { flex: 1; min-width: 10ch; margin: 0; font: 500 20px/1.3 var(--mono); word-break: break-all; }
+  .ins-meta { display: flex; align-items: center; gap: 16px; margin-top: 8px; font-size: 13px; color: var(--muted); }
+  .value { margin-top: 16px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .value pre { margin: 0; padding: 12px 16px; font: 400 13px/1.6 var(--mono); white-space: pre-wrap; word-break: break-all; max-height: 360px; overflow: auto; background: var(--subtle); }
+  .value table td { font-family: var(--mono); font-size: 13px; word-break: break-all; }
+  .value .idx { width: 64px; color: var(--faint); }
+  .value .scroll { max-height: 360px; overflow: auto; }
+  .notice { margin-top: 16px; padding: 12px 16px; border-radius: 8px; background: var(--subtle); color: var(--muted); font-size: 13px; }
+  .section-title { display: flex; align-items: baseline; gap: 8px; margin: 24px 0 8px; }
+  .section-title h4 { margin: 0; font-size: 14px; font-weight: 500; }
+  .section-title span { color: var(--muted); font-size: 13px; }
+  .history td { font-size: 13px; }
+  .history .t { width: 1%; padding-right: 32px; white-space: nowrap; font-family: var(--mono); }
+  .history .t small { display: block; color: var(--faint); font: 400 12px var(--sans); }
+  .history .v { font-family: var(--mono); max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .history .v.del { font-family: var(--sans); color: var(--faint); }
+  .history .act { text-align: right; width: 1%; white-space: nowrap; }
+  .history tr.here td { background: var(--past-soft); }
+  .mark { font-family: var(--sans); display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 500; color: var(--accent); }
+  .mark.past { color: var(--past); }
+  .mark.quiet { color: var(--muted); font-weight: 400; }
+  .blank { padding: 56px 24px; text-align: center; color: var(--muted); }
+  .blank h3 { margin: 0 0 8px; color: var(--text); font-size: 16px; font-weight: 500; }
+  .blank p { margin: 0 auto; max-width: 46ch; }
+  .blank code { font-family: var(--mono); font-size: 12px; background: var(--subtle); padding: 2px 6px; border-radius: 4px; color: var(--text); }
+
+  /* ---------- dialog + toast ---------- */
+  dialog { width: min(520px, 92vw); padding: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); box-shadow: 0 16px 40px rgba(21, 24, 29, .16); }
+  dialog::backdrop { background: rgba(15, 17, 21, .45); }
+  .dlg-body { padding: 24px 24px 8px; }
+  .dlg-body h2 { margin: 0 0 8px; font-size: 16px; font-weight: 500; }
+  .dlg-body p { margin: 0 0 16px; color: var(--muted); }
+  .dlg-list { max-height: 300px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
+  .dlg-list td { font-family: var(--mono); font-size: 13px; }
+  .chg { text-align: right; font-family: var(--sans) !important; font-weight: 500; }
+  .chg-added { color: var(--ok); } .chg-removed { color: var(--danger); } .chg-changed { color: var(--past); }
+  .form { display: grid; gap: 12px; }
+  .form label { font-size: 13px; font-weight: 500; }
+  .form .input { margin-top: 4px; }
+  .form-err { color: var(--danger); font-size: 13px; min-height: 20px; }
+  .dlg-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 16px 24px 24px; }
+
+  .toast { position: fixed; right: 24px; bottom: 24px; z-index: 60; display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-radius: 8px; background: var(--text); color: var(--bg); font-size: 13px; font-weight: 500; box-shadow: 0 8px 24px rgba(21, 24, 29, .2); opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity 200ms var(--ease), transform 200ms var(--ease); }
+  .toast.show { opacity: 1; transform: none; }
+  .toast.err { background: var(--danger); color: #fff; }
+
+  @media (max-width: 1180px) { .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 900px) {
+    .split { grid-template-columns: 1fr; }
+    .keytable { max-height: 360px; }
+  }
+  @media (max-width: 640px) {
+    .card-head .sub { display: none; }
+    .topbar-inner, .pastbar-inner { padding-left: 16px; padding-right: 16px; }
+    .crumb { display: none; }
+    .page { padding: 16px; gap: 12px; }
+    .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .tt-actions { margin-left: 0; }
+    .history .v { max-width: 160px; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
-<header>
-  <h1>Kivo</h1>
-  <span class="stat">keys <b id="sKeys">–</b></span>
-  <span class="stat">ops/s <b id="sOps">–</b></span>
-  <span class="stat">version <b id="sLsn">–</b></span>
-  <span class="stat">history <b id="sHist">–</b></span>
-  <span id="mode" class="mode live">live</span>
-</header>
-<main>
-  <aside>
-    <input id="search" placeholder="Search keys…" autocomplete="off">
-    <div id="keyCount"></div>
-    <ul id="keys"></ul>
-    <div style="padding:10px;border-top:1px solid var(--line)">
-      <div class="row" style="margin-top:0"><input id="newKey" placeholder="key"><input id="newVal" placeholder="value"></div>
-      <div class="row"><button id="setBtn">SET</button><span class="msg" id="setMsg"></span></div>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="logo">
+      <span class="logo-mark"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v7l-4.5 3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      Kivo
     </div>
-  </aside>
-  <section id="detail"><p class="empty">Pick a key on the left. Drag the timeline to see the database as it was.</p></section>
+    <span class="crumb num" id="crumb"></span>
+    <span class="spacer"></span>
+    <span class="status" id="status" role="status"><span class="dot"></span><span id="statusText">Connected</span></span>
+    <button class="btn icon" id="themeBtn" aria-label="Switch to dark theme" title="Switch theme">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<div class="pastbar" id="pastbar" hidden role="status">
+  <div class="pastbar-inner">
+    <span class="playhead past" aria-hidden="true"></span>
+    <span>Viewing the database at <strong id="pastTime"></strong>, keys and values below show that moment</span>
+    <span class="spacer"></span>
+    <button class="btn sm past-solid" id="pastLiveBtn">Return to live</button>
+  </div>
+</div>
+
+<main class="page">
+  <section class="metrics" aria-label="Server metrics">
+    <div class="card metric"><div class="metric-label">Keys</div><div class="metric-value num" id="mKeys">–</div><div class="metric-foot num" id="mKeysFoot"></div></div>
+    <div class="card metric"><div class="metric-label">Operations per second</div><div class="metric-value num" id="mOps">–</div></div>
+    <div class="card metric"><div class="metric-label">Memory used</div><div class="metric-value num" id="mMem">–</div><div class="metric-foot num" id="mMemFoot"></div></div>
+    <div class="card metric"><div class="metric-label">Connected clients</div><div class="metric-value num" id="mClients">–</div></div>
+    <div class="card metric"><div class="metric-label">History kept</div><div class="metric-value num" id="mHist">–</div><div class="metric-foot num" id="mHistFoot"></div></div>
+  </section>
+
+  <section class="card" aria-label="Time travel">
+    <div class="card-head">
+      <h2>Time travel</h2>
+      <span class="sub">Writes across the retention window, drag the chart to view any moment</span>
+    </div>
+    <div class="tt-body">
+      <div class="tt-top">
+        <div>
+          <div class="readout-label">Viewing</div>
+          <div class="readout num" id="readout">Live</div>
+          <div class="readout-sub" id="readoutSub">Current state of the database</div>
+        </div>
+        <div class="tt-actions">
+          <button class="btn icon" id="prevBtn" title="Previous change" aria-label="Previous change"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button class="btn icon" id="nextBtn" title="Next change" aria-label="Next change"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button class="btn past-action" id="diffBtn" hidden>Compare with now</button>
+          <button class="btn past-action" id="rollBtn" hidden>Roll back to this point</button>
+        </div>
+      </div>
+      <div class="chart">
+        <canvas id="chart" aria-hidden="true"></canvas>
+        <input type="range" id="slider" min="0" max="1000" step="1" value="1000" aria-label="Point in time to view">
+      </div>
+      <div class="tt-help">Arrow keys move the marker when the chart is focused. The previous and next buttons jump one change at a time.</div>
+    </div>
+  </section>
+
+  <div class="split">
+    <section class="card" aria-label="Keys">
+      <div class="card-head">
+        <h2>Keys</h2>
+        <span class="sub num" id="keyCount"></span>
+        <span class="spacer"></span>
+        <button class="btn sm primary" id="newBtn">New key</button>
+      </div>
+      <div class="search"><input class="input" id="search" type="search" placeholder="Filter keys" autocomplete="off" aria-label="Filter keys"></div>
+      <div class="keytable">
+        <table>
+          <thead><tr><th>Name</th><th>Type</th><th style="text-align:right">TTL</th></tr></thead>
+          <tbody id="keys"></tbody>
+        </table>
+      </div>
+      <div class="table-foot" id="tableFoot" hidden></div>
+    </section>
+
+    <section class="card" aria-label="Inspector">
+      <div class="card-head"><h2>Inspector</h2><span class="sub" id="insSub"></span></div>
+      <div id="detail">
+        <div class="blank">
+          <h3>Select a key</h3>
+          <p>Its value and every version kept in the retention window appear here. Try <code>SET price 100</code> in redis-cli and change it a few times.</p>
+        </div>
+      </div>
+    </section>
+  </div>
 </main>
-<footer>
-  <div class="tl">
-    <span>Timeline</span>
-    <input type="range" id="slider" min="0" max="0" value="0">
-    <span class="when" id="when">live</span>
-  </div>
-  <div class="tlbtns">
-    <button id="liveBtn">Back to live</button>
-    <button id="diffBtn" disabled>Diff with now</button>
-    <button id="rollBtn" class="danger" disabled>Roll back database to here</button>
-    <span class="msg" id="tlMsg"></span>
-  </div>
-</footer>
 
 <dialog id="dlg">
-  <h3 id="dlgTitle" style="margin-top:4px"></h3>
-  <div id="dlgBody" style="max-height:50vh;overflow:auto"></div>
-  <div class="row" style="justify-content:flex-end">
-    <button id="dlgCancel">Close</button>
-    <button id="dlgOk" class="primary">Roll back</button>
+  <div class="dlg-body">
+    <h2 id="dlgTitle"></h2>
+    <p id="dlgText"></p>
+    <div id="dlgList"></div>
+  </div>
+  <div class="dlg-foot">
+    <button class="btn" id="dlgCancel">Cancel</button>
+    <button class="btn primary" id="dlgOk">Confirm</button>
   </div>
 </dialog>
 
+<dialog id="newDlg">
+  <form id="newForm">
+    <div class="dlg-body">
+      <h2>New string key</h2>
+      <p>Saved like <span class="mono">SET key value</span>. If the key exists, its value is replaced and the old one stays in history.</p>
+      <div class="form">
+        <label>Key<input class="input mono" id="newKey" autocomplete="off" required></label>
+        <label>Value<input class="input mono" id="newVal" autocomplete="off"></label>
+        <div class="form-err" id="newErr" role="alert"></div>
+      </div>
+    </div>
+    <div class="dlg-foot">
+      <button class="btn" type="button" id="newCancel">Cancel</button>
+      <button class="btn primary" type="submit">Save key</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
 <script>
 const $ = id => document.getElementById(id);
-const state = { versions: [], at: null, selected: null, filter: '' };
+const SLIDER_MAX = 1000;
+const state = { versions: [], now: Date.now(), at: null, selected: null, filter: '' };
 
+/* ---------- helpers ---------- */
 async function api(path, opts) {
   const r = await fetch(path, opts);
   const j = await r.json();
@@ -120,153 +365,371 @@ async function api(path, opts) {
   return j;
 }
 const qs = o => new URLSearchParams(Object.entries(o).filter(([, v]) => v !== null && v !== undefined)).toString();
-const fmtTime = ms => new Date(ms).toLocaleString(undefined, { hour12: false }) + '.' + String(ms % 1000).padStart(3, '0');
-const fmtTtl = ms => ms < 0 ? 'no expiry' : ms < 1000 ? ms + ' ms' : (ms / 1000).toFixed(1) + ' s';
+const pad = (n, w = 2) => String(n).padStart(w, '0');
+const hms = ms => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+const millis = ms => '.' + pad(new Date(ms).getMilliseconds(), 3);
+function ago(ms) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return `${s}s ago`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m ${s % 60}s ago`;
+  return `${Math.floor(m / 60)}h ${m % 60}m ago`;
+}
+function dur(ms) {
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s}s`;
+  if (s < 3600) return s % 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s / 60}m`;
+  const m = Math.round((s % 3600) / 60);
+  return m ? `${Math.floor(s / 3600)}h ${m}m` : `${Math.floor(s / 3600)}h`;
+}
+function bytes(n) {
+  if (n < 1024) return [n, 'B'];
+  const u = ['KB', 'MB', 'GB', 'TB']; let i = -1;
+  do { n /= 1024; i++; } while (n >= 1024 && i < u.length - 1);
+  return [n >= 100 ? n.toFixed(0) : n.toFixed(1), u[i]];
+}
+const fmtNum = n => Number(n).toLocaleString();
+const ttlText = ms => ms < 0 ? '—' : ms < 1000 ? `${ms}ms` : dur(ms);
 function el(tag, attrs = {}, ...kids) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
-    if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v !== null && v !== undefined) e.setAttribute(k, v);
   }
-  for (const k of kids) e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  for (const k of kids) if (k !== null && k !== undefined && k !== '') e.append(k instanceof Node ? k : document.createTextNode(String(k)));
   return e;
 }
+const badge = t => el('span', { class: 'badge b-' + t }, t);
+const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+let toastTimer;
+function toast(msg, isErr) {
+  const t = $('toast'); t.textContent = msg;
+  t.className = 'toast show' + (isErr ? ' err' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = 'toast' + (isErr ? ' err' : ''); }, 3200);
+}
+function setupCanvas(c) {
+  const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  c.width = w * dpr; c.height = h * dpr;
+  const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  return [g, w, h];
+}
 
-// ---- timeline ----
+/* ---------- theme ---------- */
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t;
+  $('themeBtn').setAttribute('aria-label', t === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
+  paintAll();
+}
+$('themeBtn').addEventListener('click', () => {
+  const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem('kivo-theme', t); } catch (e) {}
+  applyTheme(t);
+});
+(() => {
+  let t = null;
+  try { t = localStorage.getItem('kivo-theme'); } catch (e) {}
+  document.documentElement.dataset.theme = t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+})();
+
+/* ---------- metrics ---------- */
+function showStats(s) {
+  $('mKeys').textContent = fmtNum(s.keys);
+  $('mKeysFoot').textContent = `at version ${fmtNum(s.lsn)}`;
+  $('mOps').textContent = fmtNum(Math.round(s.opsPerSec));
+  const [mv, mu] = bytes(s.usedMemory), [xv, xu] = bytes(s.maxMemory);
+  $('mMem').replaceChildren(String(mv), el('small', {}, mu));
+  $('mMemFoot').textContent = `${Math.round(s.usedMemory / s.maxMemory * 100)}% of ${xv} ${xu} heap`;
+  $('mClients').textContent = fmtNum(s.clients);
+  const kept = Math.max(0, s.now - s.oldestTime);
+  $('mHist').textContent = dur(kept);
+  $('mHistFoot').textContent = `${fmtNum(s.historyEntries)} versions, limit ${dur(s.retentionMs)}`;
+}
+
+/* ---------- timeline ---------- */
+const oldest = () => state.versions.length ? state.versions[0].time : state.now;
+function timeAtSlider(v) {
+  if (v >= SLIDER_MAX) return null;
+  const from = oldest(); return Math.round(from + (state.now - from) * (v / SLIDER_MAX));
+}
+function sliderAtTime(t) {
+  if (t === null) return SLIDER_MAX;
+  const from = oldest(), to = state.now;
+  if (to <= from) return SLIDER_MAX;
+  return Math.max(0, Math.min(SLIDER_MAX - 1, Math.round((t - from) / (to - from) * SLIDER_MAX)));
+}
+function versionAt(t) {
+  let lo = 0, hi = state.versions.length - 1, best = null;
+  while (lo <= hi) { const mid = (lo + hi) >> 1; if (state.versions[mid].time <= t) { best = state.versions[mid]; lo = mid + 1; } else hi = mid - 1; }
+  return best;
+}
 async function loadTimeline() {
   const t = await api('/api/timeline?max=400');
   state.versions = t.versions;
-  const s = $('slider');
-  const wasLive = state.at === null;
-  s.max = state.versions.length; // last position = live
-  if (wasLive) s.value = s.max;
-  updateWhen();
+  state.now = Math.max(t.now, ...t.versions.map(v => v.time));
+  $('slider').value = sliderAtTime(state.at);
+  paintChart(); paintMode();
 }
-function updateWhen() {
-  const s = $('slider');
-  const i = Number(s.value);
-  const live = i >= state.versions.length;
-  state.at = live ? null : state.versions[i].time;
-  $('when').textContent = live ? 'live' : fmtTime(state.at) + '  @' + state.versions[i].lsn;
-  $('mode').textContent = live ? 'live' : 'viewing the past';
-  $('mode').className = 'mode ' + (live ? 'live' : 'past');
-  $('diffBtn').disabled = live;
-  $('rollBtn').disabled = live;
-}
-$('slider').addEventListener('input', () => { updateWhen(); refresh(); });
-$('liveBtn').addEventListener('click', () => { $('slider').value = $('slider').max; updateWhen(); refresh(); });
 
-// ---- keys ----
+/* Writes per time bucket in neutral bars; only the playhead and, in the past, the bars behind it carry color. */
+function paintChart() {
+  const c = $('chart'); if (!c.clientWidth) return;
+  const [g, w, h] = setupCanvas(c);
+  const axisH = 20, top = 8, plotH = h - axisH - top;
+  const from = oldest(), to = state.now, range = Math.max(1, to - from);
+  const bins = Math.max(30, Math.min(180, Math.floor(w / 6)));
+  const counts = new Array(bins).fill(0);
+  for (const v of state.versions) counts[Math.min(bins - 1, Math.max(0, Math.floor((v.time - from) / range * bins)))]++;
+  const peak = Math.max(1, ...counts);
+  const accent = cssVar('--accent'), past = cssVar('--past'), border = cssVar('--border'), faint = cssVar('--faint'), bar = cssVar('--bar');
+  const live = state.at === null;
+  const cut = Number($('slider').value) / SLIDER_MAX * w;
+
+  // Gridlines.
+  g.strokeStyle = border; g.lineWidth = 1;
+  for (let i = 0; i <= 2; i++) { const y = Math.round(top + plotH * i / 2) + .5; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+
+  // Bars.
+  const bw = w / bins;
+  for (let i = 0; i < bins; i++) {
+    if (!counts[i]) continue;
+    const bh = Math.max(2, Math.sqrt(counts[i] / peak) * (plotH - 4)); // square root keeps quiet periods visible next to bursts
+    const x = i * bw, after = !live && x + bw / 2 > cut;
+    g.fillStyle = live || after ? bar : past;
+    g.globalAlpha = after ? .5 : 1;
+    g.fillRect(x + 1, top + plotH - bh, Math.max(1, bw - 2), bh);
+  }
+  g.globalAlpha = 1;
+
+  // Shade the future when viewing the past.
+  if (!live) { g.fillStyle = cssVar('--subtle'); g.globalAlpha = .55; g.fillRect(cut, top, w - cut, plotH); g.globalAlpha = 1; }
+
+  // Axis labels.
+  g.fillStyle = faint; g.font = '12px ' + cssVar('--mono'); g.textBaseline = 'bottom';
+  for (let i = 0; i <= 4; i++) {
+    const label = i === 4 ? 'now' : hms(from + range * i / 4);
+    g.textAlign = i === 0 ? 'left' : i === 4 ? 'right' : 'center';
+    g.fillText(label, w * i / 4, h);
+  }
+
+  // Marker.
+  const x = Math.min(w - 6, Math.max(6, cut));
+  const col = live ? accent : past;
+  g.strokeStyle = col; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(x, top - 4); g.lineTo(x, top + plotH); g.stroke();
+  g.fillStyle = col; g.beginPath(); g.arc(x, top + plotH, 4.5, 0, Math.PI * 2); g.fill();
+  g.fillStyle = cssVar('--surface'); g.beginPath(); g.arc(x, top + plotH, 2, 0, Math.PI * 2); g.fill();
+}
+
+function paintMode() {
+  const live = state.at === null;
+  document.body.classList.toggle('past', !live);
+  $('pastbar').hidden = live;
+  $('diffBtn').hidden = live; $('rollBtn').hidden = live;
+  if (live) {
+    $('readout').replaceChildren(el('span', { class: 'playhead', 'aria-hidden': 'true' }), 'Live');
+    $('readoutSub').textContent = 'Current state of the database';
+    return;
+  }
+  $('readout').replaceChildren(el('span', { class: 'playhead', 'aria-hidden': 'true' }), el('span', {}, hms(state.at), el('span', { class: 'ms' }, millis(state.at))));
+  const v = versionAt(state.at);
+  $('readoutSub').textContent = ago(Date.now() - state.at) + (v ? ` · version ${fmtNum(v.lsn)}` : ' · before the oldest kept version');
+  $('pastTime').textContent = `${hms(state.at)} (${ago(Date.now() - state.at)})`;
+}
+function paintAll() { paintChart(); }
+
+let scrubTimer;
+function goTo(t) { state.at = t; $('slider').value = sliderAtTime(t); paintChart(); paintMode(); refreshData(); }
+$('slider').addEventListener('input', e => {
+  state.at = timeAtSlider(Number(e.target.value));
+  paintChart(); paintMode();
+  clearTimeout(scrubTimer); scrubTimer = setTimeout(refreshData, 60);
+});
+$('pastLiveBtn').addEventListener('click', () => goTo(null));
+$('prevBtn').addEventListener('click', () => {
+  const t = state.at === null ? Infinity : state.at;
+  const earlier = state.versions.filter(v => v.time < t);
+  if (earlier.length) goTo(earlier[earlier.length - 1].time);
+});
+$('nextBtn').addEventListener('click', () => {
+  if (state.at === null) return;
+  const later = state.versions.find(v => v.time > state.at);
+  goTo(later ? later.time : null);
+});
+window.addEventListener('resize', paintAll);
+
+/* ---------- dialogs ---------- */
+function ask({ title, text, ok = 'Confirm', okClass = 'primary', list = null, showOk = true }) {
+  return new Promise(resolve => {
+    $('dlgTitle').textContent = title; $('dlgText').textContent = text || '';
+    $('dlgList').replaceChildren(...(list ? [list] : []));
+    $('dlgOk').textContent = ok; $('dlgOk').className = 'btn ' + okClass; $('dlgOk').hidden = !showOk;
+    $('dlgCancel').textContent = showOk ? 'Cancel' : 'Close';
+    const done = v => { $('dlg').close(); resolve(v); };
+    $('dlgOk').onclick = () => done(true); $('dlgCancel').onclick = () => done(false);
+    $('dlg').oncancel = () => resolve(false);
+    $('dlg').showModal(); (showOk ? $('dlgOk') : $('dlgCancel')).focus();
+  });
+}
+$('newBtn').addEventListener('click', () => { $('newErr').textContent = ''; $('newForm').reset(); $('newDlg').showModal(); $('newKey').focus(); });
+$('newCancel').addEventListener('click', () => $('newDlg').close());
+$('newForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const k = $('newKey').value, v = $('newVal').value;
+  try {
+    await api('/api/set?' + qs({ k }), { method: 'POST', body: v });
+    $('newDlg').close(); toast(`Saved ${k}`);
+    state.selected = k; state.at = null; await refreshAll();
+  } catch (err) { $('newErr').textContent = err.message; }
+});
+
+/* ---------- keys ---------- */
 async function loadKeys() {
   const k = await api('/api/keys?' + qs({ at: state.at, q: state.filter, limit: 1000 }));
-  $('keyCount').textContent = k.total + (k.total === 1 ? ' key' : ' keys') + (k.total > k.keys.length ? ' (showing ' + k.keys.length + ')' : '');
-  const ul = $('keys');
-  ul.replaceChildren(...k.keys.map(row => el('li', { class: row.key === state.selected ? 'sel' : '', onclick: () => select(row.key) },
-    el('span', {}, row.key), el('span', { class: 'type' }, row.type))));
+  $('keyCount').textContent = `${fmtNum(k.total)} total`;
+  $('tableFoot').hidden = k.total <= k.keys.length;
+  $('tableFoot').textContent = `Showing the first ${fmtNum(k.keys.length)}. Filter to narrow the list.`;
+  $('newBtn').disabled = state.at !== null;
+  if (!k.keys.length) {
+    $('keys').replaceChildren(el('tr', {}, el('td', { colspan: 3, class: 'empty' }, state.filter ? 'No keys match this filter' : 'No keys at this moment')));
+    return;
+  }
+  $('keys').replaceChildren(...k.keys.map(row => el('tr', {
+      'aria-selected': row.key === state.selected ? 'true' : 'false', tabindex: '0',
+      onclick: () => select(row.key), onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(row.key); } } },
+    el('td', {}, el('div', { class: 'keyname', title: row.key }, row.key)),
+    el('td', {}, badge(row.type)),
+    el('td', { class: 'ttl num' }, ttlText(row.ttlMs)))));
 }
 let searchTimer;
-$('search').addEventListener('input', e => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { state.filter = e.target.value; loadKeys(); }, 150); });
+$('search').addEventListener('input', e => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => { state.filter = e.target.value; loadKeys().catch(err => toast(err.message, true)); }, 150);
+});
 
 function renderValue(type, v) {
-  if (type === 'string') return el('pre', { class: 'value' }, v);
-  if (type === 'hash') {
-    return el('table', {}, el('tr', {}, el('th', {}, 'field'), el('th', {}, 'value')),
-      ...Object.entries(v).map(([f, x]) => el('tr', {}, el('td', { class: 'mono' }, f), el('td', { class: 'mono' }, x))));
-  }
-  if (type === 'zset') {
-    return el('table', {}, el('tr', {}, el('th', {}, 'member'), el('th', {}, 'score')),
-      ...v.map(([m, s]) => el('tr', {}, el('td', { class: 'mono' }, m), el('td', { class: 'mono' }, s))));
-  }
-  return el('table', {}, ...v.map((x, i) => el('tr', {}, el('td', { class: 'type' }, type === 'list' ? i : '•'), el('td', { class: 'mono' }, x))));
+  if (type === 'string') return el('div', { class: 'value' }, el('pre', {}, v));
+  let head, rows;
+  if (type === 'hash') { head = ['Field', 'Value']; rows = Object.entries(v); }
+  else if (type === 'zset') { head = ['Rank', 'Member', 'Score']; rows = v.map(([m, s], i) => [i, m, s]); }
+  else if (type === 'list') { head = ['Index', 'Item']; rows = v.map((x, i) => [i, x]); }
+  else { head = ['Member']; rows = v.map(x => [x]); }
+  const indexed = type === 'list' || type === 'zset';
+  return el('div', { class: 'value' }, el('div', { class: 'scroll' }, el('table', {},
+    el('thead', {}, el('tr', {}, ...head.map(h => el('th', {}, h)))),
+    el('tbody', {}, ...rows.map(r => el('tr', {}, ...r.map((c, i) => el('td', { class: i === 0 && indexed ? 'idx num' : '' }, c))))))));
 }
 function shortValue(type, v) {
   if (type === 'string') return v.length > 80 ? v.slice(0, 80) + '…' : v;
   const n = Array.isArray(v) ? v.length : Object.keys(v).length;
-  return type + ' (' + n + ')';
+  const noun = { hash: 'field', list: 'item', set: 'member', zset: 'member' }[type] || 'item';
+  return `${n} ${noun}${n === 1 ? '' : 's'}`;
+}
+function sizeOf(type, v) {
+  if (type === 'string') return `${v.length.toLocaleString()} chars`;
+  return shortValue(type, v);
 }
 
-async function select(key) { state.selected = key; await Promise.all([loadKeys(), loadDetail()]); }
+async function select(key) { state.selected = key; await Promise.all([loadKeys(), loadDetail()]).catch(e => toast(e.message, true)); }
 
 async function loadDetail() {
   const key = state.selected;
-  const d = $('detail');
   if (key === null) return;
   const [k, h] = await Promise.all([api('/api/key?' + qs({ k: key, at: state.at })), api('/api/history?' + qs({ k: key }))]);
-  const parts = [el('div', { class: 'keyhead' }, el('h2', {}, key),
-    k.exists ? el('span', { class: 'type' }, k.type + ' · ' + fmtTtl(k.ttlMs)) : el('span', { class: 'type' }, 'does not exist ' + (state.at ? 'at this time' : 'now')),
-    state.at === null && k.exists ? el('button', { class: 'danger', onclick: () => del(key) }, 'Delete') : '')];
-  if (k.exists) parts.push(renderValue(k.type, k.value));
-  parts.push(el('h3', {}, 'History (inside the retention window)'));
-  if (h.versions.length === 0) parts.push(el('p', { class: 'type' }, 'No recorded changes.'));
-  else {
-    const rows = h.versions.slice().reverse().map((v, idx) => el('tr', {},
-      el('td', { class: 'mono' }, fmtTime(v.time)),
-      el('td', { class: 'type' }, '@' + v.lsn),
-      el('td', { class: 'mono' }, v.exists ? shortValue(v.type, v.value) : '(deleted)'),
-      el('td', {}, idx === 0 ? el('span', { class: 'type' }, '← latest') :
-        el('button', { onclick: () => restoreKey(key, v.time) }, 'Restore this'))));
-    parts.push(el('table', {}, ...rows));
+  const live = state.at === null;
+  $('insSub').textContent = live ? '' : `as of ${hms(state.at)}`;
+
+  const parts = [el('div', { class: 'ins-head' },
+    el('h3', {}, key),
+    live && k.exists ? el('button', { class: 'btn sm danger', onclick: () => del(key) }, 'Delete') : null)];
+  if (k.exists) {
+    parts.push(el('div', { class: 'ins-meta' }, badge(k.type), el('span', {}, sizeOf(k.type, k.value)),
+      el('span', {}, k.ttlMs < 0 ? 'No expiry' : `Expires in ${dur(k.ttlMs)}`)));
+    parts.push(renderValue(k.type, k.value));
+  } else {
+    parts.push(el('div', { class: 'notice' }, live ? 'This key does not exist right now. Its earlier versions are listed below.' : 'This key did not exist at the moment you are viewing'));
   }
-  d.replaceChildren(...parts);
+
+  parts.push(el('div', { class: 'section-title' }, el('h4', {}, 'Version history'), el('span', {}, `${h.versions.length} kept`)));
+  if (!h.versions.length) {
+    parts.push(el('div', { class: 'notice' }, 'No recorded changes inside the retention window'));
+  } else {
+    let viewingLsn = null;
+    if (!live) for (const v of h.versions) if (v.time <= state.at) viewingLsn = v.lsn;
+    const playhead = past => el('span', { class: 'playhead' + (past ? ' past' : ''), 'aria-hidden': 'true' });
+    const rows = h.versions.slice().reverse().map((v, idx) => el('tr', { class: v.lsn === viewingLsn ? 'here' : '' },
+      el('td', { class: 't num' }, hms(v.time) + millis(v.time), el('small', {}, `version ${fmtNum(v.lsn)} · ${ago(Date.now() - v.time)}`)),
+      el('td', { class: v.exists ? 'v' : 'v del' }, v.exists ? shortValue(v.type, v.value) : 'Deleted'),
+      el('td', { class: 'act' },
+        v.lsn === viewingLsn ? el('span', { class: 'mark past' }, playhead(true), 'Viewing')
+          : idx === 0 ? (live ? el('span', { class: 'mark' }, playhead(false), 'Current') : el('span', { class: 'mark quiet' }, 'Current'))
+          : el('button', { class: 'btn sm', onclick: () => restoreKey(key, v.time) }, 'Restore'))));
+    parts.push(el('div', { class: 'value' }, el('table', { class: 'history' },
+      el('thead', {}, el('tr', {}, el('th', {}, 'Time'), el('th', {}, 'Value'), el('th', {}, ''))),
+      el('tbody', {}, ...rows))));
+  }
+  $('detail').replaceChildren(el('div', { class: 'inspector-body' }, ...parts));
 }
 
 async function restoreKey(key, time) {
-  if (!confirm('Restore "' + key + '" to its value at ' + fmtTime(time) + '? (This is recorded, so it can be undone.)')) return;
-  try { await api('/api/rollback-key?' + qs({ k: key, to: time }), { method: 'POST' }); await refresh(); }
-  catch (e) { alert(e.message); }
+  const yes = await ask({ title: `Restore ${key}?`, text: `The key goes back to its value at ${hms(time)}. This is recorded as a new version, so it can be undone.`, ok: 'Restore' });
+  if (!yes) return;
+  try { await api('/api/rollback-key?' + qs({ k: key, to: time }), { method: 'POST' }); toast(`Restored ${key}`); await refreshAll(); }
+  catch (e) { toast(e.message, true); }
 }
 async function del(key) {
-  if (!confirm('Delete "' + key + '"? (Recorded in history, so you can restore it.)')) return;
-  try { await api('/api/del?' + qs({ k: key }), { method: 'POST' }); await refresh(); } catch (e) { alert(e.message); }
+  const yes = await ask({ title: `Delete ${key}?`, text: 'The deletion is recorded in history, so you can restore the key afterwards.', ok: 'Delete', okClass: 'danger-solid' });
+  if (!yes) return;
+  try { await api('/api/del?' + qs({ k: key }), { method: 'POST' }); toast(`Deleted ${key}`); await refreshAll(); }
+  catch (e) { toast(e.message, true); }
 }
-$('setBtn').addEventListener('click', async () => {
-  const k = $('newKey').value; const v = $('newVal').value;
-  $('setMsg').textContent = '';
-  if (!k) { $('setMsg').textContent = 'key required'; return; }
-  try { await api('/api/set?' + qs({ k }), { method: 'POST', body: v }); state.selected = k; $('newVal').value = ''; await refresh(); }
-  catch (e) { $('setMsg').textContent = e.message; }
-});
 
-// ---- diff + rollback ----
-async function showDiff(withRollback) {
+/* ---------- compare + roll back ---------- */
+function changeTable(changes) {
+  return el('div', { class: 'dlg-list' }, el('table', {}, el('tbody', {}, ...changes.map(c =>
+    el('tr', {}, el('td', {}, c.key), el('td', { class: 'chg chg-' + c.change }, c.change[0].toUpperCase() + c.change.slice(1)))))));
+}
+async function showDiff(rollback) {
   const at = state.at;
-  const d = await api('/api/diff?' + qs({ from: at }));
-  $('dlgTitle').textContent = withRollback ? 'Roll back the whole database to ' + fmtTime(at) + '?' : 'Changes since ' + fmtTime(at);
-  const body = d.changes.length === 0 ? [el('p', {}, 'Nothing changed.')] : [
-    el('p', { class: 'type' }, withRollback ? 'These keys will go back to how they were (keys added since will be removed). The rollback is itself recorded, so you can undo it.' : d.changes.length + ' keys changed.'),
-    el('table', {}, ...d.changes.map(c => el('tr', {}, el('td', { class: 'mono' }, c.key), el('td', { class: 'chg-' + c.change }, c.change))))];
-  $('dlgBody').replaceChildren(...body);
-  $('dlgOk').style.display = withRollback ? '' : 'none';
-  $('dlgOk').onclick = async () => {
-    try { await api('/api/rollback?' + qs({ to: at }), { method: 'POST' }); $('dlg').close(); $('liveBtn').click(); }
-    catch (e) { $('tlMsg').textContent = e.message; $('dlg').close(); }
-  };
-  $('dlg').showModal();
+  try {
+    const d = await api('/api/diff?' + qs({ from: at }));
+    const n = d.changes.length;
+    if (!rollback) {
+      await ask({ title: `Changes since ${hms(at)}`, text: n ? `${n} ${n === 1 ? 'key has' : 'keys have'} changed between then and now` : 'Nothing has changed since then', list: n ? changeTable(d.changes) : null, showOk: false });
+      return;
+    }
+    const yes = await ask({
+      title: `Roll back to ${hms(at)}?`,
+      text: n ? `${n} ${n === 1 ? 'key returns to its earlier state' : 'keys return to their earlier state'}, and keys created since then are removed. The rollback is recorded as a new version, so it can be undone.`
+              : 'Nothing has changed since then, so a rollback would not change any keys.',
+      list: n ? changeTable(d.changes) : null, ok: 'Roll back', okClass: 'danger-solid'
+    });
+    if (!yes) return;
+    await api('/api/rollback?' + qs({ to: at }), { method: 'POST' });
+    toast(`Rolled back to ${hms(at)}`);
+    state.at = null; await refreshAll();
+  } catch (e) { toast(e.message, true); }
 }
-$('diffBtn').addEventListener('click', () => showDiff(false).catch(e => $('tlMsg').textContent = e.message));
-$('rollBtn').addEventListener('click', () => showDiff(true).catch(e => $('tlMsg').textContent = e.message));
-$('dlgCancel').addEventListener('click', () => $('dlg').close());
+$('diffBtn').addEventListener('click', () => showDiff(false));
+$('rollBtn').addEventListener('click', () => showDiff(true));
 
-// ---- live updates ----
-function showStats(s) {
-  $('sKeys').textContent = s.keys.toLocaleString();
-  $('sOps').textContent = s.opsPerSec.toLocaleString();
-  $('sLsn').textContent = '@' + s.lsn;
-  const span = Math.max(0, s.now - s.oldestTime);
-  $('sHist').textContent = s.historyEntries.toLocaleString() + ' versions, ' + (span < 60000 ? Math.round(span / 1000) + 's' : Math.round(span / 60000) + 'm');
-}
-async function refresh() {
-  $('tlMsg').textContent = '';
-  try { await loadTimeline(); await Promise.all([loadKeys(), loadDetail()]); } catch (e) { $('tlMsg').textContent = e.message; }
-}
+/* ---------- live updates ---------- */
+async function refreshData() { try { await Promise.all([loadKeys(), loadDetail()]); } catch (e) { toast(e.message, true); } }
+async function refreshAll() { try { await loadTimeline(); await refreshData(); } catch (e) { toast(e.message, true); } }
+function setConn(ok) { $('status').classList.toggle('down', !ok); $('statusText').textContent = ok ? 'Connected' : 'Reconnecting'; }
 let changeTimer;
 const es = new EventSource('/api/events');
-es.addEventListener('stats', e => showStats(JSON.parse(e.data)));
+es.onopen = () => setConn(true);
+es.onerror = () => setConn(false);
+es.addEventListener('stats', e => { setConn(true); showStats(JSON.parse(e.data)); if (state.at !== null) paintMode(); });
 es.addEventListener('change', () => {
-  if (state.at !== null) { loadTimeline(); return; } // stay on the chosen moment
-  clearTimeout(changeTimer); changeTimer = setTimeout(refresh, 200);
+  clearTimeout(changeTimer);
+  changeTimer = setTimeout(state.at === null ? refreshAll : () => loadTimeline().catch(() => {}), 200);
 });
+$('crumb').textContent = location.host;
 api('/api/info').then(showStats).catch(() => {});
-refresh();
+refreshAll();
 </script>
 </body>
 </html>
