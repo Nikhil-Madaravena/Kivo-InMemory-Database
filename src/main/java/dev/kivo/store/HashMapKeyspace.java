@@ -1,18 +1,15 @@
 package dev.kivo.store;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.BiConsumer;
 
-/** Phase-1 keyspace: a plain mutable {@link HashMap}. Replaced by the HAMT in phase 2. */
+/**
+ * Plain mutable {@link HashMap} keyspace, no history. Phase 1 ran on it; now it serves as the
+ * simple reference model that tests compare the time-travel store against.
+ */
 public final class HashMapKeyspace implements Keyspace {
-
-    /** What we store per key. The expiry lives next to the value so one lookup gets both. */
-    private record Entry(byte[] value, long expiresAtMs) {
-        boolean isExpired(long nowMs) {
-            return expiresAtMs != NO_EXPIRY && expiresAtMs <= nowMs;
-        }
-    }
-
     private final Map<String, Entry> map = new HashMap<>();
     private final Clock clock;
 
@@ -20,10 +17,7 @@ public final class HashMapKeyspace implements Keyspace {
         this.clock = clock;
     }
 
-    /**
-     * The one place that reads the map. Every public method goes through it, so no
-     * method can forget the expiry check. An expired entry is removed on the spot.
-     */
+    /** The one place that reads the map: expired entries are removed on the spot (lazy expiry). */
     private Entry live(String key) {
         Entry e = map.get(key);
         if (e != null && e.isExpired(clock.nowMs())) {
@@ -34,31 +28,23 @@ public final class HashMapKeyspace implements Keyspace {
     }
 
     @Override
-    public byte[] get(String key) {
-        Entry e = live(key);
-        return e == null ? null : e.value();
+    public long nowMs() {
+        return clock.nowMs();
     }
 
     @Override
-    public void set(String key, byte[] value, long expiresAtMs) {
+    public Entry entry(String key) {
+        return live(key);
+    }
+
+    @Override
+    public void put(String key, KivoObject value, long expiresAtMs) {
         map.put(key, new Entry(value, expiresAtMs));
     }
 
     @Override
     public boolean delete(String key) {
-        // live() first: deleting an already-expired key must report false, like Redis DEL -> 0.
         return live(key) != null && map.remove(key) != null;
-    }
-
-    @Override
-    public boolean exists(String key) {
-        return live(key) != null;
-    }
-
-    @Override
-    public long expiresAt(String key) {
-        Entry e = live(key);
-        return e == null ? MISSING : e.expiresAtMs();
     }
 
     @Override
@@ -74,5 +60,20 @@ public final class HashMapKeyspace implements Keyspace {
     @Override
     public int size() {
         return map.size();
+    }
+
+    @Override
+    public void forEachLive(BiConsumer<String, Entry> action) {
+        long now = clock.nowMs();
+        for (Map.Entry<String, Entry> e : new ArrayList<>(map.entrySet())) {
+            if (!e.getValue().isExpired(now)) {
+                action.accept(e.getKey(), e.getValue());
+            }
+        }
+    }
+
+    @Override
+    public void clear() {
+        map.clear();
     }
 }

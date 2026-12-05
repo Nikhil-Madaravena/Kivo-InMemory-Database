@@ -6,6 +6,7 @@ import dev.kivo.protocol.RespValue.BulkString;
 import dev.kivo.protocol.RespValue.ErrorReply;
 import dev.kivo.protocol.RespValue.RespArray;
 import dev.kivo.store.Keyspace;
+import dev.kivo.store.WrongTypeException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -17,38 +18,63 @@ import java.util.Map;
  * arguments) once, here, so the handlers only contain their own logic.
  */
 public final class CommandRegistry {
+    /** Changes data: refused under AT, logged to the AOF, refused when out of memory. */
+    public static final int WRITE = 1;
+    /** Time-travel / internal command: not allowed inside AT. */
+    public static final int ADMIN = 2;
 
-    private record Entry(String name, int arity, Command command) {}
+    /** One registered command. */
+    public record Spec(String name, int arity, int flags, Command command) {
+        public boolean isWrite() {
+            return (flags & WRITE) != 0;
+        }
 
-    private final Map<String, Entry> commands = new HashMap<>();
+        public boolean isAdmin() {
+            return (flags & ADMIN) != 0;
+        }
+    }
 
-    /** The registry with every built-in command. */
+    private final Map<String, Spec> commands = new HashMap<>();
+
+    /** The registry with every built-in data command (the server adds INFO). */
     public static CommandRegistry defaults() {
         CommandRegistry r = new CommandRegistry();
         ConnectionCommands.registerAll(r);
         StringCommands.registerAll(r);
+        KeyCommands.registerAll(r);
+        HashCommands.registerAll(r);
+        SetCommands.registerAll(r);
+        ListCommands.registerAll(r);
+        ZSetCommands.registerAll(r);
+        TimeTravelCommands.registerAll(r);
         return r;
+    }
+
+    public void register(String name, int arity, Command c) {
+        register(name, arity, 0, c);
     }
 
     /**
      * @param arity Redis's rule, counting the command name itself: {@code 2} means exactly
      *              2 ("GET key"); {@code -3} means at least 3 ("SET key value [options]").
      */
-    public void register(String name, int arity, Command c) {
+    public void register(String name, int arity, int flags, Command c) {
         String lower = lower(name);
-        if (commands.putIfAbsent(lower, new Entry(lower, arity, c)) != null) {
+        if (commands.putIfAbsent(lower, new Spec(lower, arity, flags, c)) != null) {
             throw new IllegalArgumentException("duplicate command: " + name);
         }
     }
 
-    /**
-     * Runs one request.
-     *
-     * @param request a non-empty array; the event loop skips empty and null arrays
-     *                (Redis ignores them without replying)
-     * @throws ProtocolException if an item is not a bulk string (a client bug; Redis closes the connection)
-     */
-    public RespValue dispatch(RespArray request, Keyspace ks) throws ProtocolException {
+    public Spec lookup(byte[] rawName) {
+        return commands.get(lower(Args.str(rawName)));
+    }
+
+    public List<String> names() {
+        return new ArrayList<>(commands.keySet());
+    }
+
+    /** Converts a request to raw args. Every item must be a bulk string, as in Redis. */
+    public static List<byte[]> toArgs(RespArray request) throws ProtocolException {
         if (request.isNull() || request.items().isEmpty()) {
             throw new IllegalArgumentException("empty request; the caller must skip it");
         }
@@ -59,18 +85,36 @@ public final class CommandRegistry {
             }
             args.add(b.value());
         }
+        return args;
+    }
 
-        String rawName = Args.str(args.get(0));
-        Entry e = commands.get(lower(rawName));
-        if (e == null) {
-            return unknownCommand(rawName, args);
+    public RespValue dispatch(RespArray request, Keyspace ks) throws ProtocolException {
+        return execute(toArgs(request), ks);
+    }
+
+    /** Name and arity checks only. @return the error reply, or null if the command may run. */
+    public ErrorReply check(List<byte[]> args) {
+        Spec s = lookup(args.get(0));
+        if (s == null) {
+            return unknownCommand(Args.str(args.get(0)), args);
         }
         int n = args.size();
-        boolean arityOk = e.arity() >= 0 ? n == e.arity() : n >= -e.arity();
-        if (!arityOk) {
-            return Errors.wrongArity(e.name());
+        boolean arityOk = s.arity() >= 0 ? n == s.arity() : n >= -s.arity();
+        return arityOk ? null : Errors.wrongArity(s.name());
+    }
+
+    public RespValue execute(List<byte[]> args, Keyspace ks) {
+        ErrorReply err = check(args);
+        if (err != null) {
+            return err;
         }
-        return e.command().execute(args, ks);
+        try {
+            return lookup(args.get(0)).command().execute(args, ks);
+        } catch (WrongTypeException e) {
+            return Errors.WRONGTYPE;
+        } catch (CommandError e) {
+            return e.reply();
+        }
     }
 
     /**
@@ -81,11 +125,8 @@ public final class CommandRegistry {
         return s.toLowerCase(Locale.ROOT);
     }
 
-    /**
-     * Redis's exact format: {@code ERR unknown command 'FOO', with args beginning with: 'a' 'b' }
-     * (note the trailing space). Each part is cut to keep the error short.
-     */
-    private static ErrorReply unknownCommand(String rawName, List<byte[]> args) {
+    /** Redis's exact format: {@code ERR unknown command 'FOO', with args beginning with: 'a' } */
+    static ErrorReply unknownCommand(String rawName, List<byte[]> args) {
         StringBuilder sb = new StringBuilder();
         for (int i = 1; i < args.size() && sb.length() < 128; i++) {
             String arg = Args.str(args.get(i));
@@ -94,8 +135,7 @@ public final class CommandRegistry {
         }
         String name = rawName.substring(0, Math.min(rawName.length(), 128));
         String msg = "ERR unknown command '" + name + "', with args beginning with: " + sb;
-        // The client chose these bytes. A CR or LF in them would break the reply's framing,
-        // so (like Redis) replace them with spaces.
+        // Client-chosen bytes: a CR or LF would break the reply framing, so (like Redis) blank them.
         return new ErrorReply(msg.replace('\r', ' ').replace('\n', ' '));
     }
 
@@ -104,6 +144,6 @@ public final class CommandRegistry {
         if (v instanceof RespValue.ErrorReply) return '-';
         if (v instanceof RespValue.IntegerReply) return ':';
         if (v instanceof RespValue.RespArray) return '*';
-        return '$'; // only a null bulk string gets here
+        return '$';
     }
 }

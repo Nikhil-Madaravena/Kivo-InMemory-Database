@@ -75,8 +75,8 @@ class CommandRegistryTest {
         assertThat(run("GET", "k")).isEqualTo(bulk("w"));
     }
 
-    @Test void setOptionsNotSupportedYet() throws Exception {
-        assertThat(run("SET", "k", "v", "EX", "10")).isEqualTo(new ErrorReply("ERR syntax error"));
+    @Test void setUnknownOptionIsSyntaxError() throws Exception {
+        assertThat(run("SET", "k", "v", "BOGUS")).isEqualTo(new ErrorReply("ERR syntax error"));
         assertThat(run("GET", "k")).isEqualTo(RespValue.NULL_BULK);
     }
 

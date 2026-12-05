@@ -28,7 +28,7 @@ class ServerIT {
     private int port;
 
     @BeforeEach void start() {
-        server = new KivoServer(Config.defaults().withPort(0), new SystemClock());
+        server = new KivoServer(Config.forTests(), new SystemClock());
         server.start();
         port = server.port();
     }

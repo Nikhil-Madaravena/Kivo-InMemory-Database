@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kivo</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6b66; --line: #e3e3de;
+    --accent: #2f5bd3; --accent-soft: #e8eefc; --past: #b3541e; --past-soft: #fbeee6;
+    --ok: #2e7d4f; --bad: #b3261e;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151514; --panel: #1e1e1c; --ink: #ecece8; --muted: #9a9a93; --line: #2e2e2b;
+      --accent: #7c9cf0; --accent-soft: #23283a; --past: #e39a6a; --past-soft: #3a2a20;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg);
+         height: 100vh; display: grid; grid-template-rows: auto 1fr auto; }
+  header { display: flex; align-items: center; gap: 24px; padding: 10px 18px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 16px; margin: 0; letter-spacing: .02em; }
+  .stat { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .stat b { color: var(--ink); font-weight: 600; }
+  .mode { margin-left: auto; padding: 2px 10px; border-radius: 99px; font-size: 12px; font-weight: 600; }
+  .mode.live { background: var(--accent-soft); color: var(--accent); }
+  .mode.past { background: var(--past-soft); color: var(--past); }
+  main { display: grid; grid-template-columns: 300px 1fr; min-height: 0; }
+  aside { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
+  aside input { margin: 10px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); font: inherit; }
+  #keyCount { padding: 0 12px 6px; color: var(--muted); font-size: 12px; }
+  #keys { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1; }
+  #keys li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 12px; cursor: pointer; font-family: var(--mono); font-size: 13px; }
+  #keys li:hover { background: var(--bg); }
+  #keys li.sel { background: var(--accent-soft); }
+  .type { font-family: system-ui, sans-serif; font-size: 11px; color: var(--muted); }
+  section#detail { overflow: auto; padding: 18px 24px; }
+  .empty { color: var(--muted); margin-top: 40px; text-align: center; }
+  .keyhead { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  .keyhead h2 { margin: 0; font-family: var(--mono); font-size: 18px; word-break: break-all; }
+  pre.value { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; font-family: var(--mono);
+              font-size: 13px; white-space: pre-wrap; word-break: break-all; max-height: 40vh; overflow: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  td, th { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; }
+  td.mono { font-family: var(--mono); word-break: break-all; }
+  h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 24px 0 8px; }
+  button { font: inherit; padding: 5px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.danger { border-color: var(--bad); color: var(--bad); }
+  button:disabled { opacity: .45; cursor: default; }
+  footer { background: var(--panel); border-top: 1px solid var(--line); padding: 10px 18px 14px; }
+  .tl { display: flex; align-items: center; gap: 14px; }
+  .tl input[type=range] { flex: 1; accent-color: var(--accent); }
+  .tl .when { font-variant-numeric: tabular-nums; min-width: 230px; font-family: var(--mono); font-size: 13px; }
+  .tlbtns { display: flex; gap: 8px; margin-top: 8px; }
+  .chg-added { color: var(--ok); } .chg-removed { color: var(--bad); } .chg-changed { color: var(--past); }
+  dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); max-width: 560px; width: 90vw; }
+  dialog::backdrop { background: rgba(0,0,0,.35); }
+  .row { display: flex; gap: 8px; margin-top: 10px; }
+  .row input { flex: 1; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); font: 13px var(--mono); }
+  .msg { color: var(--bad); font-size: 13px; min-height: 1em; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Kivo</h1>
+  <span class="stat">keys <b id="sKeys">–</b></span>
+  <span class="stat">ops/s <b id="sOps">–</b></span>
+  <span class="stat">version <b id="sLsn">–</b></span>
+  <span class="stat">history <b id="sHist">–</b></span>
+  <span id="mode" class="mode live">live</span>
+</header>
+<main>
+  <aside>
+    <input id="search" placeholder="Search keys…" autocomplete="off">
+    <div id="keyCount"></div>
+    <ul id="keys"></ul>
+    <div style="padding:10px;border-top:1px solid var(--line)">
+      <div class="row" style="margin-top:0"><input id="newKey" placeholder="key"><input id="newVal" placeholder="value"></div>
+      <div class="row"><button id="setBtn">SET</button><span class="msg" id="setMsg"></span></div>
+    </div>
+  </aside>
+  <section id="detail"><p class="empty">Pick a key on the left. Drag the timeline to see the database as it was.</p></section>
+</main>
+<footer>
+  <div class="tl">
+    <span>Timeline</span>
+    <input type="range" id="slider" min="0" max="0" value="0">
+    <span class="when" id="when">live</span>
+  </div>
+  <div class="tlbtns">
+    <button id="liveBtn">Back to live</button>
+    <button id="diffBtn" disabled>Diff with now</button>
+    <button id="rollBtn" class="danger" disabled>Roll back database to here</button>
+    <span class="msg" id="tlMsg"></span>
+  </div>
+</footer>
+
+<dialog id="dlg">
+  <h3 id="dlgTitle" style="margin-top:4px"></h3>
+  <div id="dlgBody" style="max-height:50vh;overflow:auto"></div>
+  <div class="row" style="justify-content:flex-end">
+    <button id="dlgCancel">Close</button>
+    <button id="dlgOk" class="primary">Roll back</button>
+  </div>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const state = { versions: [], at: null, selected: null, filter: '' };
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+const qs = o => new URLSearchParams(Object.entries(o).filter(([, v]) => v !== null && v !== undefined)).toString();
+const fmtTime = ms => new Date(ms).toLocaleString(undefined, { hour12: false }) + '.' + String(ms % 1000).padStart(3, '0');
+const fmtTtl = ms => ms < 0 ? 'no expiry' : ms < 1000 ? ms + ' ms' : (ms / 1000).toFixed(1) + ' s';
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+  }
+  for (const k of kids) e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  return e;
+}
+
+// ---- timeline ----
+async function loadTimeline() {
+  const t = await api('/api/timeline?max=400');
+  state.versions = t.versions;
+  const s = $('slider');
+  const wasLive = state.at === null;
+  s.max = state.versions.length; // last position = live
+  if (wasLive) s.value = s.max;
+  updateWhen();
+}
+function updateWhen() {
+  const s = $('slider');
+  const i = Number(s.value);
+  const live = i >= state.versions.length;
+  state.at = live ? null : state.versions[i].time;
+  $('when').textContent = live ? 'live' : fmtTime(state.at) + '  @' + state.versions[i].lsn;
+  $('mode').textContent = live ? 'live' : 'viewing the past';
+  $('mode').className = 'mode ' + (live ? 'live' : 'past');
+  $('diffBtn').disabled = live;
+  $('rollBtn').disabled = live;
+}
+$('slider').addEventListener('input', () => { updateWhen(); refresh(); });
+$('liveBtn').addEventListener('click', () => { $('slider').value = $('slider').max; updateWhen(); refresh(); });
+
+// ---- keys ----
+async function loadKeys() {
+  const k = await api('/api/keys?' + qs({ at: state.at, q: state.filter, limit: 1000 }));
+  $('keyCount').textContent = k.total + (k.total === 1 ? ' key' : ' keys') + (k.total > k.keys.length ? ' (showing ' + k.keys.length + ')' : '');
+  const ul = $('keys');
+  ul.replaceChildren(...k.keys.map(row => el('li', { class: row.key === state.selected ? 'sel' : '', onclick: () => select(row.key) },
+    el('span', {}, row.key), el('span', { class: 'type' }, row.type))));
+}
+let searchTimer;
+$('search').addEventListener('input', e => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { state.filter = e.target.value; loadKeys(); }, 150); });
+
+function renderValue(type, v) {
+  if (type === 'string') return el('pre', { class: 'value' }, v);
+  if (type === 'hash') {
+    return el('table', {}, el('tr', {}, el('th', {}, 'field'), el('th', {}, 'value')),
+      ...Object.entries(v).map(([f, x]) => el('tr', {}, el('td', { class: 'mono' }, f), el('td', { class: 'mono' }, x))));
+  }
+  if (type === 'zset') {
+    return el('table', {}, el('tr', {}, el('th', {}, 'member'), el('th', {}, 'score')),
+      ...v.map(([m, s]) => el('tr', {}, el('td', { class: 'mono' }, m), el('td', { class: 'mono' }, s))));
+  }
+  return el('table', {}, ...v.map((x, i) => el('tr', {}, el('td', { class: 'type' }, type === 'list' ? i : '•'), el('td', { class: 'mono' }, x))));
+}
+function shortValue(type, v) {
+  if (type === 'string') return v.length > 80 ? v.slice(0, 80) + '…' : v;
+  const n = Array.isArray(v) ? v.length : Object.keys(v).length;
+  return type + ' (' + n + ')';
+}
+
+async function select(key) { state.selected = key; await Promise.all([loadKeys(), loadDetail()]); }
+
+async function loadDetail() {
+  const key = state.selected;
+  const d = $('detail');
+  if (key === null) return;
+  const [k, h] = await Promise.all([api('/api/key?' + qs({ k: key, at: state.at })), api('/api/history?' + qs({ k: key }))]);
+  const parts = [el('div', { class: 'keyhead' }, el('h2', {}, key),
+    k.exists ? el('span', { class: 'type' }, k.type + ' · ' + fmtTtl(k.ttlMs)) : el('span', { class: 'type' }, 'does not exist ' + (state.at ? 'at this time' : 'now')),
+    state.at === null && k.exists ? el('button', { class: 'danger', onclick: () => del(key) }, 'Delete') : '')];
+  if (k.exists) parts.push(renderValue(k.type, k.value));
+  parts.push(el('h3', {}, 'History (inside the retention window)'));
+  if (h.versions.length === 0) parts.push(el('p', { class: 'type' }, 'No recorded changes.'));
+  else {
+    const rows = h.versions.slice().reverse().map((v, idx) => el('tr', {},
+      el('td', { class: 'mono' }, fmtTime(v.time)),
+      el('td', { class: 'type' }, '@' + v.lsn),
+      el('td', { class: 'mono' }, v.exists ? shortValue(v.type, v.value) : '(deleted)'),
+      el('td', {}, idx === 0 ? el('span', { class: 'type' }, '← latest') :
+        el('button', { onclick: () => restoreKey(key, v.time) }, 'Restore this'))));
+    parts.push(el('table', {}, ...rows));
+  }
+  d.replaceChildren(...parts);
+}
+
+async function restoreKey(key, time) {
+  if (!confirm('Restore "' + key + '" to its value at ' + fmtTime(time) + '? (This is recorded, so it can be undone.)')) return;
+  try { await api('/api/rollback-key?' + qs({ k: key, to: time }), { method: 'POST' }); await refresh(); }
+  catch (e) { alert(e.message); }
+}
+async function del(key) {
+  if (!confirm('Delete "' + key + '"? (Recorded in history, so you can restore it.)')) return;
+  try { await api('/api/del?' + qs({ k: key }), { method: 'POST' }); await refresh(); } catch (e) { alert(e.message); }
+}
+$('setBtn').addEventListener('click', async () => {
+  const k = $('newKey').value; const v = $('newVal').value;
+  $('setMsg').textContent = '';
+  if (!k) { $('setMsg').textContent = 'key required'; return; }
+  try { await api('/api/set?' + qs({ k }), { method: 'POST', body: v }); state.selected = k; $('newVal').value = ''; await refresh(); }
+  catch (e) { $('setMsg').textContent = e.message; }
+});
+
+// ---- diff + rollback ----
+async function showDiff(withRollback) {
+  const at = state.at;
+  const d = await api('/api/diff?' + qs({ from: at }));
+  $('dlgTitle').textContent = withRollback ? 'Roll back the whole database to ' + fmtTime(at) + '?' : 'Changes since ' + fmtTime(at);
+  const body = d.changes.length === 0 ? [el('p', {}, 'Nothing changed.')] : [
+    el('p', { class: 'type' }, withRollback ? 'These keys will go back to how they were (keys added since will be removed). The rollback is itself recorded, so you can undo it.' : d.changes.length + ' keys changed.'),
+    el('table', {}, ...d.changes.map(c => el('tr', {}, el('td', { class: 'mono' }, c.key), el('td', { class: 'chg-' + c.change }, c.change))))];
+  $('dlgBody').replaceChildren(...body);
+  $('dlgOk').style.display = withRollback ? '' : 'none';
+  $('dlgOk').onclick = async () => {
+    try { await api('/api/rollback?' + qs({ to: at }), { method: 'POST' }); $('dlg').close(); $('liveBtn').click(); }
+    catch (e) { $('tlMsg').textContent = e.message; $('dlg').close(); }
+  };
+  $('dlg').showModal();
+}
+$('diffBtn').addEventListener('click', () => showDiff(false).catch(e => $('tlMsg').textContent = e.message));
+$('rollBtn').addEventListener('click', () => showDiff(true).catch(e => $('tlMsg').textContent = e.message));
+$('dlgCancel').addEventListener('click', () => $('dlg').close());
+
+// ---- live updates ----
+function showStats(s) {
+  $('sKeys').textContent = s.keys.toLocaleString();
+  $('sOps').textContent = s.opsPerSec.toLocaleString();
+  $('sLsn').textContent = '@' + s.lsn;
+  const span = Math.max(0, s.now - s.oldestTime);
+  $('sHist').textContent = s.historyEntries.toLocaleString() + ' versions, ' + (span < 60000 ? Math.round(span / 1000) + 's' : Math.round(span / 60000) + 'm');
+}
+async function refresh() {
+  $('tlMsg').textContent = '';
+  try { await loadTimeline(); await Promise.all([loadKeys(), loadDetail()]); } catch (e) { $('tlMsg').textContent = e.message; }
+}
+let changeTimer;
+const es = new EventSource('/api/events');
+es.addEventListener('stats', e => showStats(JSON.parse(e.data)));
+es.addEventListener('change', () => {
+  if (state.at !== null) { loadTimeline(); return; } // stay on the chosen moment
+  clearTimeout(changeTimer); changeTimer = setTimeout(refresh, 200);
+});
+api('/api/info').then(showStats).catch(() => {});
+refresh();
+</script>
+</body>
+</html>
