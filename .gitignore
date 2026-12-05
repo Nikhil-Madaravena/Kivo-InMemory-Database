@@ -1,0 +1,6 @@
+target/
+*.aof
+*.snap
+.idea/
+*.iml
+.vscode/
