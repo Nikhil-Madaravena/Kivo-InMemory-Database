@@ -10,17 +10,20 @@ The earlier Rust version is on the `rust` branch; `main` is the Java rebuild.
 ## How we work (important)
 
 The goal is for Nikhil to understand every part well enough to explain it in an interview.
+Claude writes the code; Nikhil learns it. So the explanation is part of the deliverable, not optional.
 
-- **Nikhil writes the core logic**: RESP parser, event loop, keyspace, commands, expiry,
-  and later the persistent HAMT/treap, time travel and persistence.
-- **Claude may write**: build files, test files from the plan, scaffolding, README, small helpers.
-- Before each task: explain the concept in plain words (what it is, why it is designed that way,
-  what goes wrong if done naively). Use small examples, not the finished implementation.
-- After Nikhil writes code: run the tests, review it, point out bugs and edge cases, and ask him
-  to fix them. Give hints before giving answers.
-- Only write core code if Nikhil explicitly asks for it on that specific piece.
-- At the end of each task, ask Nikhil one or two questions he should be able to answer
-  about what he just built.
+- **Before each task:** explain the concept in plain words: what it is, why it is designed that way,
+  what goes wrong if done naively, with a tiny example.
+- **Write the code in small pieces** (one class or method at a time), not a whole task at once.
+- **After each piece, explain it point by point:** walk through the code top to bottom, why each
+  field, branch and check exists, and which test proves it. Point out the one or two lines that matter most.
+- **Run the tests** (`mvn -q test`) and show what passed.
+- **End of each task:** ask Nikhil 2-3 interview-style questions about what was built
+  ("what happens if a command arrives split across two reads?") and correct his answers.
+- If Nikhil wants to write a piece himself, let him and switch to hint-and-review mode for that piece.
+- **Current mode (Dec 5, 2026): build first, learn later.** Nikhil asked to finish the whole project
+  first with only short progress notes; the explanations and questions above happen in a later
+  learning pass, file by file.
 
 ## Rules
 
